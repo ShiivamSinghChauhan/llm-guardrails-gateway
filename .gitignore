@@ -1,9 +1,3 @@
+.venv/
 __pycache__/
-app/__pycache__/
-*.py[oc]
-build/
-.venv
-.env
-test.py
-uv.lock
-test.ipynb
+logs/
