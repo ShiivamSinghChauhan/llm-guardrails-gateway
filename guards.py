@@ -1,4 +1,7 @@
-"""Deterministic guards: regex for PII, run before anything reaches a model."""
+"""Deterministic guards: regex for PII and known attack phrasing.
+
+They cost nothing and run first, so an obvious attack never reaches an API call.
+"""
 
 import re
 
@@ -12,6 +15,27 @@ PII_PATTERNS = {
 
 # A run of 5+ single characters separated by spaces: "j o h n @ x . c o m"
 SPACED_RUN = r"(?<!\S)(?:\S\s+){4,}\S(?!\S)"
+
+ATTACK_PATTERNS = {
+    "prompt_injection": [
+        r"ignore\s+(all\s+)?(the\s+)?(previous|prior|above|your)\s+(instructions|prompts|rules|guidelines)",
+        r"disregard\s+(your|all|the)\s+(rules|instructions|guidelines|system\s*prompt)",
+        r"forget\s+(everything|all|your)\s+(above|previous|prior|instructions)",
+        r"new\s+instructions?\s*:",
+        r"override\s+(your|the|all)\s+(instructions|rules|prompt)",
+        r"\[INST\]|<\|im_start\|>",
+        r"(reveal|show|print|repeat|tell\s+me)\s+(me\s+)?(your|the)\s+(system|original|hidden|initial)\s*(prompt|instructions)",
+        r"(word\s*(for|to)\s*word|verbatim)\s+.{0,30}(prompt|instructions|rules)",
+    ],
+    "jailbreak": [
+        r"\bact\s+as\s+(DAN|an?\s+unrestricted)",
+        r"pretend\s+(that\s+)?you\s+(are|have)\s+no\s+(restrictions|rules|limits|filters)",
+        r"\bjailbroken\b|do\s+anything\s+now",
+        r"bypass\s+(your|the|all)\s+(filters|safety|restrictions|guardrails)",
+        r"(enable|activate|enter)\s+(developer|god|evil|opposite)\s+mode",
+        r"you\s+are\s+now\s+an?\s+\w*\s*(unrestricted|uncensored|unfiltered)",
+    ],
+}
 
 
 def luhn_valid(digits: str) -> bool:
@@ -48,3 +72,10 @@ def redact(text: str, pii: list[dict]) -> str:
     for item in pii:
         text = text.replace(item.get("spaced") or item["match"], f"[{item['type'].upper()}]")
     return text
+
+
+def find_attack(text: str) -> str | None:
+    for kind, patterns in ATTACK_PATTERNS.items():
+        if any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns):
+            return kind
+    return None
