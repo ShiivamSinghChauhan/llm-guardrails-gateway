@@ -10,6 +10,9 @@ PII_PATTERNS = {
     "ip_address": r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b",
 }
 
+# A run of 5+ single characters separated by spaces: "j o h n @ x . c o m"
+SPACED_RUN = r"(?<!\S)(?:\S\s+){4,}\S(?!\S)"
+
 
 def luhn_valid(digits: str) -> bool:
     if not 13 <= len(digits) <= 19:
@@ -32,7 +35,16 @@ def scan_pii(text: str) -> list[dict]:
     return found
 
 
+def find_pii(text: str) -> list[dict]:
+    """PII as typed, plus PII hidden by spacing it out ("4 1 1 1 1 1 ...")."""
+    found = scan_pii(text)
+    for run in re.findall(SPACED_RUN, text):
+        for item in scan_pii(re.sub(r"\s+", "", run)):
+            found.append({**item, "spaced": run})
+    return found
+
+
 def redact(text: str, pii: list[dict]) -> str:
     for item in pii:
-        text = text.replace(item["match"], f"[{item['type'].upper()}]")
+        text = text.replace(item.get("spaced") or item["match"], f"[{item['type'].upper()}]")
     return text
