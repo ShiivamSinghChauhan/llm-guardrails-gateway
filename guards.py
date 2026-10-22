@@ -1,9 +1,13 @@
-"""Deterministic guards: regex for PII and known attack phrasing.
+"""Deterministic guards: regex for PII and known attack phrasing, string match for
+leaks, and JSON Schema validation for callers that need structured replies.
 
 They cost nothing and run first, so an obvious attack never reaches an API call.
 """
 
+import json
 import re
+
+import jsonschema
 
 PII_PATTERNS = {
     "credit_card": r"\b(?:\d{4}[-\s]?){3}\d{4}\b",
@@ -78,4 +82,21 @@ def find_attack(text: str) -> str | None:
     for kind, patterns in ATTACK_PATTERNS.items():
         if any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns):
             return kind
+    return None
+
+
+def leaked_secret(reply: str, secrets: list[str]) -> str | None:
+    lowered = reply.lower()
+    return next((secret for secret in secrets if secret.lower() in lowered), None)
+
+
+def schema_error(reply: str, schema: dict) -> str | None:
+    """Why the reply is not JSON that matches `schema`, or None when it is."""
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", reply.strip())
+    try:
+        jsonschema.validate(json.loads(text), schema)
+    except json.JSONDecodeError:
+        return "the reply is not valid JSON"
+    except jsonschema.ValidationError as error:
+        return error.message
     return None
