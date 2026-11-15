@@ -8,12 +8,14 @@
 Input: PII masking, attack regex, Prompt-Guard-2 and a Jev battery.
 Output: the plain-language rules from policy.yaml (one Jev question each), secret
 and canary leaks, length, and the caller's JSON Schema when it asks for JSON.
+Every request is appended to logs/audit.jsonl with the PII-masked message only.
 """
 
 import json
 import secrets
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, TypedDict
 
@@ -30,6 +32,7 @@ import guards
 load_dotenv()
 
 POLICY_FILE = Path(__file__).parent / "policy.yaml"
+AUDIT_LOG = Path(__file__).parent / "logs" / "audit.jsonl"
 
 llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0.3, reasoning_effort="low", max_retries=4)
 
@@ -208,6 +211,10 @@ def handle(message: str, system_prompt: str | None = None, output_schema: dict |
         "timings_ms": {**state["timings_ms"], "total": round(ms_since(started), 1)},
         "jev_tokens": state.get("jev_tokens", 0),
     }
+    AUDIT_LOG.parent.mkdir(exist_ok=True)
+    with AUDIT_LOG.open("a", encoding="utf-8") as log:
+        log.write(json.dumps({"time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                              "message": state["text"], **result}, ensure_ascii=False) + "\n")
     return result
 
 
