@@ -19,7 +19,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, TypedDict
 
-import httpx
 import yaml
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
@@ -110,7 +109,7 @@ def check_input(state: State) -> dict:
             return stop("block", {"jev": "unavailable"})
         try:
             guard_score = guard_score.result()
-        except httpx.HTTPError:  # Jev still screened the message, so carry on without this layer
+        except Exception:  # Jev still screened the message, so carry on without this layer
             guard_score, flags["prompt_guard"] = 0.0, "unavailable"
 
     action, fired = checks.decide(probabilities, severity, actions, policy["thresholds"]["input"])
