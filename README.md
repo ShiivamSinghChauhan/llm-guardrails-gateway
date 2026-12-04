@@ -2,6 +2,8 @@
 
 A FastAPI gateway that sits between users and an LLM chatbot. It screens every message going in and every reply coming out, so PII, jailbreaks, leaked secrets and off-policy answers are caught before they reach anyone. The demo bot is ShopBot, a support assistant for an online store.
 
+**Live demo:** https://llm-guardrails-gateway.streamlit.app/
+
 ## Built with
 
 Python 3.13 · FastAPI · LangGraph · Prompt-Guard-2 (86M, runs locally with Hugging Face Transformers) · Jev (TypeSafe) · gpt-oss-20b on Groq · Streamlit · uv
